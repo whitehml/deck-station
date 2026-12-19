@@ -59,6 +59,12 @@ static func parse(line: String, default_size: float) -> Dictionary:
 		"color": _attr_color(attrs),
 		"heading": _num(attrs, "h", NAN),
 	}
+	return _fill(kind, item, attrs, default_size)
+
+
+static func _fill(
+	kind: String, item: Dictionary, attrs: Dictionary, default_size: float
+) -> Dictionary:
 	match kind:
 		"robot":
 			return _fill_robot(item, attrs, default_size)

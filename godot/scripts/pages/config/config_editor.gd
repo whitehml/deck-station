@@ -46,6 +46,7 @@ func _ready() -> void:
 	RobotClient.configurations_changed.connect(_on_configs_changed)
 	RobotClient.connection_changed.connect(_on_connection_changed)
 	DeviceFilter.changed.connect(_apply_device_filter)
+	DuoLink.role_changed.connect(func(_role: int) -> void: _refresh_editor())
 	%ScanButton.pressed.connect(_on_scan)
 	%SaveButton.pressed.connect(_on_save)
 	%SaveAsButton.pressed.connect(_on_save_as)
@@ -501,7 +502,9 @@ func _editor_title() -> String:
 	if _config == null:
 		return "Configuration"
 	var title: String = _meta.get("name", "(unnamed)")
-	if _is_read_only():
+	if DuoLink.is_guest():
+		title += "   ·   view only; the host Deck edits configs"
+	elif _is_read_only():
 		title += "   ·   read-only; use Save As to edit a copy"
 	if _is_dirty():
 		title += "   ·   edited"
@@ -512,9 +515,10 @@ func _update_action_buttons() -> bool:
 	var loaded := _config != null
 	var before := FocusWiring.focusables(%Actions, false)
 	FocusWiring.enable(%SaveButton, loaded and not _is_read_only() and _is_dirty())
-	FocusWiring.enable(%SaveAsButton, loaded)
+	var guest := DuoLink.is_guest()
+	FocusWiring.enable(%SaveAsButton, loaded and not guest)
 	FocusWiring.enable(%ScanButton, loaded and not _is_read_only())
-	FocusWiring.enable(%ActivateButton, loaded and not _is_new())
+	FocusWiring.enable(%ActivateButton, loaded and not _is_new() and not guest)
 	FocusWiring.enable(%DeleteButton, loaded and _can_delete())
 	return FocusWiring.focusables(%Actions, false) != before
 
@@ -527,8 +531,9 @@ func _is_active(meta: Dictionary) -> bool:
 	return RobotClient.config_is_active(meta)
 
 
+## A guest Deck views configs but never writes them.
 func _is_read_only() -> bool:
-	return RobotClient.location_is_read_only(str(_meta.get("location", "")))
+	return DuoLink.is_guest() or RobotClient.location_is_read_only(str(_meta.get("location", "")))
 
 
 func _is_new() -> bool:

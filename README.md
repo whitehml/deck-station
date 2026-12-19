@@ -83,6 +83,45 @@ app. There is nothing to download or unpack by hand.
 Updating needs internet access, so leave the robot's WiFi and join a normal
 network first. The app tells you if you are still connected to the robot.
 
+## Two-Deck play
+
+Two Decks can drive one robot together, one Deck per driver. The robot only
+lets a single Driver Station in, so one Deck (the **host**) holds the robot link
+and passes the second Deck (the **guest**) through itself over the robot's
+WiFi:
+
+```
+  Guest Deck  ── robot WiFi ──▶  Host Deck  ── Robocol ──▶  Control Hub
+  (its own slot)                  (its own slot)
+```
+
+There is nothing to set up. Join both Decks to the robot's WiFi and start the
+app on each. The first Deck to reach the robot becomes host. The second one is
+told the robot is busy, finds the host by itself, and joins as guest. The link
+button reads **CONNECTED · HOST** on one and **CONNECTED · GUEST** on the other.
+
+The guest sees everything the host sees: telemetry, the Field and Graphs pages,
+OpModes, configs, battery, the RC webcam (relayed by the host) and the Limelight
+(read straight from the hub). It drives its own gamepad slot and can always
+**STOP** (R4 tap, or the action button). **INIT**, **START**, picking an OpMode
+and changing configs stay with the host, so the guest's config page is view-only.
+
+Each Deck picks its own slot with R5. If both want the same one, the host keeps
+it and the guest is moved to the other. The status bar marks the other Deck's
+slot **G** (guest) or **H** (host). While a guest is attached, the host's
+external controller no longer drives the guest's slot.
+
+If the guest drops off the WiFi, the host sends a neutral gamepad for the
+guest's slot within a quarter second. If the host quits, the robot loses its
+Driver Station as it would with one Deck, and the guest tries the robot itself,
+taking over as host once the robot frees up. Tapping the guest's link button
+leaves the host on purpose.
+
+Turn it off under **Settings ▸ Two-Deck Play**. The Decks talk on UDP ports
+20885 (relay) and 20886 (host beacon). If the robot's WiFi blocks broadcasts,
+point the guest at the host directly with `DECK_DS_DUO_HOST=<host IP>` in its
+launch options.
+
 ## Other computers (Windows, Linux, macOS)
 
 The app also runs on an ordinary desktop, no Deck required. On Linux, unpack the
@@ -155,6 +194,8 @@ real robot.
 | `DECK_LIMELIGHT_STREAM` | Limelight stream URL (default: Control Hub address) |
 | `DECK_DS_PAD_DEBUG=1` | log local gamepad input |
 | `DECK_VIDEO_DEBUG` | log camera-stream frame traffic |
+| `DECK_DS_DUO` | Two-Deck mode: `auto` (default), `off`, `host` (never join as guest), `guest` (never contact the RC) |
+| `DECK_DS_DUO_HOST` | join this host Deck directly instead of waiting for its beacon |
 
 ## Linting / CI
 

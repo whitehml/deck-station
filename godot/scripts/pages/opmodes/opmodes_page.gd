@@ -24,7 +24,9 @@ func _ready() -> void:
 	RobotClient.phase_changed.connect(_on_phase_changed)
 	RobotClient.telemetry_received.connect(_on_telemetry)
 	%GroupFilter.item_selected.connect(_on_group_filter_selected)
-	%ActionButton.pressed.connect(_advance_phase)
+	%ActionButton.pressed.connect(PhaseAction.advance)
+	RobotClient.selected_opmode_changed.connect(_on_selected_opmode_changed)
+	DuoLink.role_changed.connect(func(_role: int) -> void: _rebuild_lists(RobotClient.opmodes))
 	_auto_header_text = %AutoHeader.text
 	_tele_header_text = %TeleHeader.text
 	# RobotClient may already hold a list from the connect-time auto-request.
@@ -79,6 +81,7 @@ func _rebuild_lists(opmodes: Array) -> void:
 		row.button_group = _group
 		row.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		row.button_pressed = op_name == RobotClient.selected_opmode
+		row.disabled = DuoLink.is_guest()
 		row.pressed.connect(_on_opmode_selected.bind(op_name))
 		column.add_child(row)
 	_update_buttons()
@@ -94,18 +97,17 @@ func _on_opmode_selected(opmode_name: String) -> void:
 	_update_buttons()
 
 
+## A guest's list follows the host's pick. The host's own list already shows
+## its pick, and rebuilding it would drop gamepad focus mid-navigation.
+func _on_selected_opmode_changed(_opmode_name: String) -> void:
+	if DuoLink.is_guest():
+		_rebuild_lists(RobotClient.opmodes)
+	else:
+		_update_buttons()
+
+
 func _update_buttons() -> void:
 	PhaseAction.apply(%ActionButton, RobotClient.phase)
-
-
-func _advance_phase() -> void:
-	match RobotClient.phase:
-		RobotClient.Phase.IDLE:
-			RobotClient.init_opmode()
-		RobotClient.Phase.INIT:
-			RobotClient.start_opmode()
-		RobotClient.Phase.RUNNING:
-			RobotClient.stop_opmode()
 
 
 ## --- Grip routing (L4 = phase, L5 = group filter) ---
@@ -114,7 +116,7 @@ func _advance_phase() -> void:
 func grip_tap(grip: StringName) -> void:
 	if grip == &"L4":
 		if not %ActionButton.disabled:
-			_advance_phase()
+			PhaseAction.advance()
 	else:
 		_cycle_group(1)
 

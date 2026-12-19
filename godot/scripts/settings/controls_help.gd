@@ -14,7 +14,7 @@ const DRIVER_STATION := [
 	["F3 {R4} hold", "Send gamepad output to the UI instead of the robot.", ANY],
 	["Space", "Freeze / unfreeze the telemetry graph and the field overlay.", ANY],
 	["F1 / F2 {L4 / L5}", "Page-contextual — see the table below.", ANY],
-	["F4 {R5} tap", "Swap gamepad slots.", DECK],
+	["F4 {R5} tap", "Swap gamepad slots. A guest Deck can't take the host Deck's slot.", DECK],
 	["F4 {R5} hold", "Slot-swap radial: 1 left, 2 right.", DECK],
 	["Trackpads", "Cursor; either pad clicks as left-click.", DECK],
 	["Touchscreen", "Full interaction.", DECK],

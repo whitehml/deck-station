@@ -15,6 +15,7 @@ var _ambiguity_candidates: Array[Dictionary] = []
 var _ambiguous_keys: Array[String] = []
 var _ambiguity_dialog: AcceptDialog
 var _ambiguity_buttons: Array[Button] = []
+var _was_guest := false
 
 @onready var _editor: Node = %Editor
 
@@ -29,6 +30,8 @@ func _ready() -> void:
 	_editor.activated.connect(_on_editor_activated)
 	_editor.deleted.connect(_on_editor_deleted)
 	_editor.rebuilt.connect(_wire_focus)
+	DuoLink.role_changed.connect(_on_role_changed)
+	_on_role_changed(DuoLink.role)
 
 	_build_ambiguity_dialog()
 	_load_state()
@@ -48,6 +51,17 @@ func _on_configurations_changed(configs: Array) -> void:
 func _on_active_config_changed(_config: Dictionary) -> void:
 	_refresh_list()
 	_maybe_prompt_ambiguity()
+
+
+## Each Deck keeps its own list selection; only the host can make new configs.
+## Reads asked of one robot link never come back over another, so crossing
+## the guest boundary drops whatever is still pending.
+func _on_role_changed(_role: int) -> void:
+	var guest := DuoLink.is_guest()
+	FocusWiring.enable(%NewButton, not guest)
+	if guest != _was_guest:
+		_pending_metas.clear()
+	_was_guest = guest
 
 
 func _on_connection_changed(connected: bool) -> void:
@@ -255,7 +269,7 @@ func _build_ambiguity_dialog() -> void:
 
 
 func _maybe_prompt_ambiguity() -> void:
-	if _ambiguity_prompted or _configs.is_empty():
+	if _ambiguity_prompted or _configs.is_empty() or DuoLink.is_guest():
 		return
 	var active: Dictionary = RobotClient.active_configuration
 	if active.is_empty() or (_stale_key.is_empty() and _activated_key.is_empty()):

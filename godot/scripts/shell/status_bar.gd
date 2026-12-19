@@ -15,6 +15,7 @@ const LINK_LABELS := {
 	RobotClient.Link.CONNECTING: ["CONNECTING", &"warn"],
 	RobotClient.Link.CONNECTED: ["CONNECTED", &"connected"],
 }
+const DISCONNECT_TEXT := "Disconnect from the Robot Controller?"
 const LINK_FONT_COLORS := [
 	&"font_color",
 	&"font_hover_color",
@@ -28,7 +29,7 @@ var _disconnect_dialog: ConfirmationDialog
 
 
 func _ready() -> void:
-	%StopButton.pressed.connect(_on_action_pressed)
+	%StopButton.pressed.connect(PhaseAction.advance)
 	_size_action_button()
 	_build_disconnect_dialog()
 	%ConnectionButton.pressed.connect(_on_connection_pressed)
@@ -36,6 +37,9 @@ func _ready() -> void:
 	RobotClient.connection_notice.connect(_on_connection_notice)
 	%ConnectionDismiss.pressed.connect(_on_connection_notice.bind(""))
 	_on_link_changed(RobotClient.link)
+	DuoLink.role_changed.connect(_on_duo_changed)
+	DuoLink.guest_changed.connect(_on_duo_changed)
+	DuoLink.guest_slot_changed.connect(_on_duo_changed)
 	RobotClient.phase_changed.connect(_on_phase_changed)
 	RobotClient.selected_opmode_changed.connect(_on_selected_opmode_changed)
 	RobotClient.battery_voltage_changed.connect(_on_battery_voltage)
@@ -70,7 +74,7 @@ func refresh_tints() -> void:
 func _build_disconnect_dialog() -> void:
 	_disconnect_dialog = ConfirmationDialog.new()
 	_disconnect_dialog.title = "Disconnect"
-	_disconnect_dialog.dialog_text = "Disconnect from the Robot Controller?"
+	_disconnect_dialog.dialog_text = DISCONNECT_TEXT
 	_disconnect_dialog.ok_button_text = "Disconnect"
 	_disconnect_dialog.confirmed.connect(RobotClient.set_link_enabled.bind(false))
 	add_child(_disconnect_dialog)
@@ -78,15 +82,36 @@ func _build_disconnect_dialog() -> void:
 
 
 func _on_connection_pressed() -> void:
-	if RobotClient.link == RobotClient.Link.CONNECTED:
+	if DuoLink.is_guest():
+		_disconnect_dialog.dialog_text = "Leave the host Deck? This Deck stops driving."
+		_disconnect_dialog.ok_button_text = "Leave"
+		_disconnect_dialog.popup_centered()
+	elif RobotClient.link == RobotClient.Link.CONNECTED:
+		_disconnect_dialog.dialog_text = DISCONNECT_TEXT
+		if DuoLink.has_guest():
+			_disconnect_dialog.dialog_text += "\nThe guest Deck loses the robot too."
+		_disconnect_dialog.ok_button_text = "Disconnect"
 		_disconnect_dialog.popup_centered()
 	else:
 		RobotClient.set_link_enabled(true)
 
 
+func _on_duo_changed(_value) -> void:
+	_on_link_changed(RobotClient.link)
+	_update_slot_badge()
+	_update_action()
+
+
+## Two-Deck play tags the link: GUEST on the guest's Deck, HOST once a guest
+## has joined this one.
 func _on_link_changed(link: int) -> void:
 	var button: Button = %ConnectionButton
 	button.text = LINK_LABELS[link][0]
+	if DuoLink.is_guest():
+		button.text += " · GUEST"
+	elif DuoLink.has_guest():
+		button.text += " · HOST"
+
 	var color := get_theme_color(LINK_LABELS[link][1], ThemeTokens.STATUS_TYPE)
 	for font_color: StringName in LINK_FONT_COLORS:
 		button.add_theme_color_override(font_color, color)
@@ -110,16 +135,6 @@ func _refresh_phase_label(phase: int, opmode_name: String) -> void:
 	if not name.is_empty():
 		label += "  ·  " + name
 	%PhaseLabel.text = label
-
-
-func _on_action_pressed() -> void:
-	match RobotClient.phase:
-		RobotClient.Phase.IDLE:
-			RobotClient.init_opmode()
-		RobotClient.Phase.INIT:
-			RobotClient.start_opmode()
-		RobotClient.Phase.RUNNING:
-			RobotClient.stop_opmode()
 
 
 func _on_selected_opmode_changed(_opmode_name: String) -> void:
@@ -161,7 +176,13 @@ func _update_slot_badge() -> void:
 	_tint(%GP2Badge, SLOT_STATUS[2])
 
 
+## D = this Deck, C = an extra controller, K = keyboard, G = the guest Deck
+## (seen from the host), H = the host Deck (seen from the guest).
 func _slot_letter(slot_n: int) -> String:
+	if slot_n == DuoLink.guest_slot():
+		return "G"
+	if slot_n == DuoLink.host_slot():
+		return "H"
 	var device = GamepadBridge.device_for_slot(slot_n)
 	if GamepadBridge.is_unclaimed(device):
 		return "—"

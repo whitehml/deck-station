@@ -70,6 +70,9 @@ pub struct RobocolBridge {
     // keeps the pane from flickering between unrelated streams.
     telemetry_by_tag: Vec<(String, VarArray)>,
     telemetry_debug: bool,
+    // When set, every decoded camera frame is also emitted as its original
+    // JPEG bytes, so the two-Deck relay can forward it without re-encoding.
+    jpeg_relay: bool,
 }
 
 #[godot_api]
@@ -89,6 +92,7 @@ impl INode for RobocolBridge {
             video_connected: HashSet::new(),
             telemetry_by_tag: Vec::new(),
             telemetry_debug: std::env::var_os("DECK_VIDEO_DEBUG").is_some(),
+            jpeg_relay: false,
         }
     }
 
@@ -147,6 +151,8 @@ impl RobocolBridge {
     fn telemetry_received(entries: VarArray);
     #[signal]
     fn video_frame(source: GString, texture: Gd<ImageTexture>);
+    #[signal]
+    fn video_jpeg(source: GString, jpeg: PackedByteArray);
     #[signal]
     fn video_stream_ended(source: GString);
     #[signal]
@@ -269,6 +275,13 @@ impl RobocolBridge {
         let thread_stop = stop.clone();
         std::thread::spawn(move || video::run_stream(cfg, tx, thread_stop));
         self.video_stops.insert(source, stop);
+    }
+
+    /// Turns the raw `video_jpeg` signal on or off. Off by default, since
+    /// only a host Deck with a guest attached has a use for the bytes.
+    #[func]
+    fn set_jpeg_relay(&mut self, enabled: bool) {
+        self.jpeg_relay = enabled;
     }
 
     #[func]
@@ -479,6 +492,11 @@ impl RobocolBridge {
         self.signals()
             .video_frame()
             .emit(&GString::from(source), &texture);
+        if self.jpeg_relay {
+            self.signals()
+                .video_jpeg()
+                .emit(&GString::from(source), &bytes);
+        }
     }
 
     fn emit_stream_ended(&mut self, source: &str) {

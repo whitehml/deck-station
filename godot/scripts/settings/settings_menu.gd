@@ -8,6 +8,7 @@ const CONTROLS_ID := 1002
 const DEVICE_FILTER_ID := 1003
 const FIELD_FORMAT_ID := 1004
 const FIELD_FRAME_ID := 1005
+const DUO_ID := 1006
 
 const UPDATER := preload("res://scripts/settings/update/updater.gd")
 const CONTROLS_HELP := preload("res://scripts/settings/controls_help.gd")
@@ -63,6 +64,12 @@ func _build_menu() -> void:
 	popup.add_item("Field Telemetry Format", FIELD_FORMAT_ID)
 
 	popup.add_separator()
+	popup.add_check_item("Two-Deck Play", DUO_ID)
+	popup.set_item_checked(popup.get_item_index(DUO_ID), DuoLink.is_enabled())
+	popup.set_item_tooltip(
+		popup.get_item_index(DUO_ID),
+		"Let a second Deck join through this one when the robot is busy, or host one."
+	)
 	popup.add_item("Device Filter", DEVICE_FILTER_ID)
 	popup.add_item("Field Frame", FIELD_FRAME_ID)
 	popup.add_item("Check for Updates", UPDATE_ID)
@@ -108,6 +115,12 @@ func _on_id_pressed(id: int) -> void:
 		show_field_help()
 	elif id == FIELD_FRAME_ID:
 		show_field_frame()
+	elif id == DUO_ID:
+		var popup := get_popup()
+		var index := popup.get_item_index(DUO_ID)
+		var enabled := not popup.is_item_checked(index)
+		popup.set_item_checked(index, enabled)
+		DuoLink.set_enabled(enabled)
 
 
 func _select_theme(index: int) -> void:

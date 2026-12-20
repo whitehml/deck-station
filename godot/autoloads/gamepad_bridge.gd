@@ -31,10 +31,12 @@ var _right_order: Array[int] = []
 func _ready() -> void:
 	if not _is_deck:
 		Input.joy_connection_changed.connect(func(_d: int, _c: bool) -> void: _reresolve())
+		UsbGamepads.devices_changed.connect(_reresolve)
 		_load_claims()
 		claims_changed.connect(_save_claims)
 	if OS.get_environment("DECK_DS_PAD_DEBUG") == "1":
 		Input.joy_connection_changed.connect(func(_d: int, _c: bool) -> void: _dump_pads())
+		UsbGamepads.devices_changed.connect(_dump_pads)
 		_dump_pads()
 
 
@@ -55,14 +57,14 @@ func _save_claims() -> void:
 
 func _dump_pads() -> void:
 	print("[pads] slot=%d deck=%s external=%s" % [slot, deck_device(), external_device()])
-	for id in Input.get_connected_joypads():
-		print("  id=%d name=%s info=%s" % [id, Input.get_joy_name(id), Input.get_joy_info(id)])
+	for id in _joypads():
+		print("  id=%d name=%s info=%s" % [id, _joy_name(id), Input.get_joy_info(id)])
 
 
 func _process(_delta: float) -> void:
 	if _is_deck:
 		return
-	for dev in Input.get_connected_joypads():
+	for dev in _joypads():
 		var combo := &""
 		if Input.is_joy_button_pressed(dev, JOY_BUTTON_START):
 			if Input.is_joy_button_pressed(dev, JOY_BUTTON_A):
@@ -139,8 +141,8 @@ func claim_name(slot_n: int) -> String:
 func _device_name(device_id: int) -> String:
 	if device_id == KEYBOARD_DEVICE_ID:
 		return "Keyboard/Mouse"
-	if device_id >= 0 and device_id in Input.get_connected_joypads():
-		return Input.get_joy_name(device_id)
+	if device_id >= 0 and device_id in _joypads():
+		return _joy_name(device_id)
 	return ""
 
 
@@ -152,18 +154,14 @@ func _reresolve() -> void:
 		var resolved = _claims[slot_n]
 		if want == null:
 			resolved = null
-		elif (
-			resolved != null
-			and resolved != KEYBOARD_DEVICE_ID
-			and resolved not in Input.get_connected_joypads()
-		):
+		elif resolved != null and resolved != KEYBOARD_DEVICE_ID and resolved not in _joypads():
 			resolved = null
 		if resolved == null and want != null:
 			if want == "Keyboard/Mouse":
 				resolved = KEYBOARD_DEVICE_ID
 			else:
-				for id in Input.get_connected_joypads():
-					if id not in used and Input.get_joy_name(id) == want:
+				for id in _joypads():
+					if id not in used and _joy_name(id) == want:
 						resolved = id
 						break
 		if resolved != null:
@@ -173,6 +171,20 @@ func _reresolve() -> void:
 			changed = true
 	if changed:
 		claims_changed.emit()
+
+
+## Godot's own joypads plus the XInput pads UsbGamepads reads over USB on macOS.
+## Desktop claiming goes through these, so a USB-read pad claims like any other.
+func _joypads() -> Array[int]:
+	var pads: Array[int] = Input.get_connected_joypads()
+	pads.append_array(UsbGamepads.device_ids())
+	return pads
+
+
+func _joy_name(device_id: int) -> String:
+	if UsbGamepads.has_device(device_id):
+		return UsbGamepads.device_name(device_id)
+	return Input.get_joy_name(device_id)
 
 
 func device_for_slot(slot_n: int):

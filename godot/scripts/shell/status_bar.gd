@@ -49,6 +49,7 @@ func _ready() -> void:
 	GamepadBridge.slot_changed.connect(_on_slot_changed)
 	GamepadBridge.claims_changed.connect(_update_slot_badge)
 	Input.joy_connection_changed.connect(_on_joy_connection_changed)
+	UsbGamepads.devices_changed.connect(_update_slot_badge)
 	_update_slot_badge()
 	_update_action()
 

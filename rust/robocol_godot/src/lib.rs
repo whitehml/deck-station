@@ -45,6 +45,9 @@ use robocol::packets::{BATTERY_LEVEL_KEY, Gamepad, RC_BATTERY_STATUS_KEY, SYSTEM
 use robocol::types::GamepadType;
 use robocol::video::{self, StreamConfig, VideoEvent};
 
+mod usb_pads;
+mod xinput;
+
 struct RobocolGodot;
 
 #[gdextension]

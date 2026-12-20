@@ -144,6 +144,14 @@ deliberately granting this app an exception to macOS's protections. How you do
 that differs by macOS version, so running this build assumes you know how to
 make that exception on your own machine, and are willing to.
 
+**Controllers on a Mac.** Logitech F310/F510/F710 pads with the switch on **X**
+(the usual FTC setting) and wired Xbox 360 pads work over USB. macOS has no
+driver for these "XInput" pads, so the app reads them itself. Plug one in and
+it appears within about a second; claim a slot with Start+A or Start+B as on any
+desktop. With the switch on **D** the pad is an ordinary HID controller that
+macOS reads directly. The F710 counts as a USB pad here, through its receiver.
+The Xbox 360 *wireless* receiver uses a different protocol and isn't covered.
+
 ---
 
 # Development
@@ -196,6 +204,7 @@ real robot.
 | `DECK_VIDEO_DEBUG` | log camera-stream frame traffic |
 | `DECK_DS_DUO` | Two-Deck mode: `auto` (default), `off`, `host` (never join as guest), `guest` (never contact the RC) |
 | `DECK_DS_DUO_HOST` | join this host Deck directly instead of waiting for its beacon |
+| `DECK_DS_USB_PADS=0` | macOS: stop reading XInput pads (F310/F710 on X, Xbox 360) over USB |
 
 ## Linting / CI
 

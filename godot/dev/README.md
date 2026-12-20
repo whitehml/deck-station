@@ -16,6 +16,12 @@ This directory is excluded from the export via `exclude_filter="dev/*"` in
   mirrors its state, drives gamepad1, STOPs, is bumped off the host's slot,
   then takes over as host when the host quits. Prints `DUO host OK` and
   `DUO guest OK`.
+- `usb_pad_smoke.gd` — the macOS XInput pad path (`UsbGamepads`), runnable on
+  any OS: it plays the reports the bridge's `UsbPads` node would emit for an
+  F310 on X, then checks the pad lists, claims GP1 with Start+A, drives
+  `ui_accept`, reaches `fake_rc` as gamepad1, and releases on unplug. Needs a
+  connected RC (`DECK_DS_MOCK=1` works). Prints `USBPAD OK`. Reading a real pad
+  off USB is macOS-only and needs the hardware.
 
 ## Running
 
